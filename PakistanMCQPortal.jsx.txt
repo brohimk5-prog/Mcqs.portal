@@ -1,0 +1,752 @@
+import { useState, useEffect, useCallback, useRef } from "react";
+
+/* ═══════════════════════════════════════════════════
+   DATA — Test Categories & Sample MCQs
+═══════════════════════════════════════════════════ */
+const TEST_TYPES = [
+  {
+    id: "fia_asi",
+    org: "FIA",
+    title: "ASI / Sub-Inspector",
+    desc: "Federal Investigation Agency — General & Technical",
+    total: 100, minutes: 100, passing: 60,
+    color: "#1a56db", icon: "🏛️",
+    topics: ["General Knowledge", "Pakistan Studies", "Islamic Studies", "English", "Math", "Current Affairs"],
+  },
+  {
+    id: "fia_constable",
+    org: "FIA",
+    title: "Constable",
+    desc: "FIA Constable Recruitment Test",
+    total: 80, minutes: 80, passing: 50,
+    color: "#1a56db", icon: "👮",
+    topics: ["General Knowledge", "Urdu", "Math", "Pakistan Studies"],
+  },
+  {
+    id: "hc_sindh_clerk",
+    org: "High Court Sindh",
+    title: "Junior Clerk",
+    desc: "High Court of Sindh — Clerical Staff",
+    total: 100, minutes: 90, passing: 60,
+    color: "#7e3af2", icon: "⚖️",
+    topics: ["English", "General Knowledge", "Computer Basics", "Math", "Sindh History"],
+  },
+  {
+    id: "hc_sindh_steno",
+    org: "High Court Sindh",
+    title: "Stenographer",
+    desc: "High Court of Sindh — Stenography Post",
+    total: 100, minutes: 100, passing: 65,
+    color: "#7e3af2", icon: "📝",
+    topics: ["English Grammar", "Shorthand Theory", "General Knowledge", "Computer"],
+  },
+  {
+    id: "sindh_psc",
+    org: "Sindh PSC",
+    title: "Sindh PCS / General",
+    desc: "Sindh Public Service Commission — Combined",
+    total: 100, minutes: 120, passing: 60,
+    color: "#057a55", icon: "🎓",
+    topics: ["Pakistan Studies", "Sindh Culture", "Islamic Studies", "English", "Math", "Science"],
+  },
+  {
+    id: "ppsc_general",
+    org: "PPSC / NTS",
+    title: "General Aptitude",
+    desc: "NTS / PPSC Style General Aptitude Test",
+    total: 60, minutes: 60, passing: 40,
+    color: "#d03801", icon: "📊",
+    topics: ["Verbal Reasoning", "Non-Verbal", "Math", "English"],
+  },
+];
+
+/* ── Sample MCQ Bank (20 questions per topic pool, rotated) ── */
+const MCQ_BANK = [
+  // General Knowledge
+  { q: "What is the capital of Pakistan?", o: ["Karachi","Lahore","Islamabad","Peshawar"], a: 2 },
+  { q: "Pakistan came into being on:", o: ["14 August 1947","23 March 1940","14 August 1948","27 October 1947"], a: 0 },
+  { q: "The national language of Pakistan is:", o: ["Punjabi","English","Sindhi","Urdu"], a: 3 },
+  { q: "Who is known as the Father of the Nation of Pakistan?", o: ["Allama Iqbal","Liaquat Ali Khan","Quaid-e-Azam","Sir Syed"], a: 2 },
+  { q: "Which river is the longest in Pakistan?", o: ["Jhelum","Chenab","Indus","Ravi"], a: 2 },
+  { q: "The headquarters of FIA is located in:", o: ["Karachi","Lahore","Islamabad","Quetta"], a: 2 },
+  { q: "Which is the highest peak of Pakistan?", o: ["Nanga Parbat","Tirich Mir","K-2","Rakaposhi"], a: 2 },
+  { q: "Pakistan's currency is called:", o: ["Taka","Rupee","Dirham","Dinar"], a: 1 },
+  { q: "The Simla Agreement was signed in:", o: ["1970","1972","1965","1971"], a: 1 },
+  { q: "Which province has the largest area in Pakistan?", o: ["Punjab","Sindh","KPK","Balochistan"], a: 3 },
+  // English
+  { q: "Choose the correct spelling:", o: ["Accomodate","Accommodate","Acomodate","Acommodate"], a: 1 },
+  { q: "Synonym of 'Benevolent':", o: ["Cruel","Kind","Lazy","Angry"], a: 1 },
+  { q: "Antonym of 'Ancient':", o: ["Old","Historic","Modern","Classic"], a: 2 },
+  { q: "Fill in: She ___ working since morning.", o: ["is","was","has been","had"], a: 2 },
+  { q: "Which is a preposition? ", o: ["Run","Beautiful","Under","Quickly"], a: 2 },
+  { q: "Passive voice of 'He writes a letter':", o: ["A letter is written by him","A letter was written","He had written a letter","A letter is being written"], a: 0 },
+  { q: "Choose the correct sentence:", o: ["She don't go","She doesn't go","She not goes","She isn't go"], a: 1 },
+  { q: "Meaning of 'Eloquent':", o: ["Silent","Well-spoken","Confused","Lazy"], a: 1 },
+  { q: "'Cease' means:", o: ["Start","Continue","Stop","Accelerate"], a: 2 },
+  { q: "The plural of 'Analysis' is:", o: ["Analysises","Analyzes","Analyses","Analysis"], a: 2 },
+  // Math
+  { q: "What is 15% of 200?", o: ["25","30","35","20"], a: 1 },
+  { q: "If 3x = 18, then x = ?", o: ["4","5","6","7"], a: 2 },
+  { q: "Square root of 144 is:", o: ["11","12","13","14"], a: 1 },
+  { q: "Average of 10, 20, 30, 40, 50:", o: ["25","30","35","20"], a: 1 },
+  { q: "A train travels 300 km in 3 hours. Speed = ?", o: ["90 km/h","100 km/h","110 km/h","80 km/h"], a: 1 },
+  { q: "2³ × 2² = ?", o: ["2⁵","2⁶","4⁵","8²"], a: 0 },
+  { q: "LCM of 4 and 6:", o: ["8","12","24","6"], a: 1 },
+  { q: "A rectangle has length 8m, width 5m. Area = ?", o: ["40 m²","26 m²","13 m²","80 m²"], a: 0 },
+  { q: "0.5 × 0.5 = ?", o: ["0.025","0.25","2.5","0.5"], a: 1 },
+  { q: "30 is what % of 150?", o: ["15%","20%","25%","10%"], a: 1 },
+  // Pakistan Studies
+  { q: "The Lahore Resolution was passed in:", o: ["1930","1935","1940","1945"], a: 2 },
+  { q: "Pakistan's first Prime Minister was:", o: ["Ayub Khan","Quaid-e-Azam","Liaquat Ali Khan","Khawaja Nazimuddin"], a: 2 },
+  { q: "Which sea is on the south of Pakistan?", o: ["Red Sea","Arabian Sea","Bay of Bengal","Caspian Sea"], a: 1 },
+  { q: "Pakistan joined the United Nations in:", o: ["1945","1947","1948","1950"], a: 1 },
+  { q: "Allama Iqbal's famous poem collection 'Bang-e-Dra' was published in:", o: ["1924","1930","1915","1935"], a: 0 },
+  // Islamic Studies
+  { q: "How many Surahs are in the Holy Quran?", o: ["112","113","114","115"], a: 2 },
+  { q: "The first revelation came to Prophet ﷺ in:", o: ["Cave Hira","Cave Thawr","Makkah city","Madinah"], a: 0 },
+  { q: "Zakat is obligatory on Muslims who possess ____ of gold:", o: ["5 tola","7.5 tola","10 tola","12 tola"], a: 1 },
+  { q: "Hajj is performed in the Islamic month of:", o: ["Ramadan","Muharram","Dhul Hijjah","Rajab"], a: 2 },
+  { q: "How many Kalimas are there in Islam?", o: ["5","6","7","8"], a: 1 },
+  // Computer Basics
+  { q: "CPU stands for:", o: ["Central Processing Unit","Computer Power Unit","Central Power Unit","Core Processing Unit"], a: 0 },
+  { q: "Which is NOT an input device?", o: ["Keyboard","Mouse","Monitor","Scanner"], a: 2 },
+  { q: "MS Word is used for:", o: ["Spreadsheets","Presentations","Word Processing","Database"], a: 2 },
+  { q: "RAM stands for:", o: ["Read Access Memory","Random Access Memory","Rapid Access Memory","Real Access Memory"], a: 1 },
+  { q: "Which extension is used for MS Word files?", o: [".xls",".ppt",".docx",".pdf"], a: 2 },
+  // Current Affairs
+  { q: "Who is the current Chief Justice of Pakistan (2024)?", o: ["Umer Ata Bandial","Qazi Faez Isa","Asif Saeed Khosa","Jawad S. Khawaja"], a: 1 },
+  { q: "CPEC stands for:", o: ["China Pakistan Economic Corridor","Central Pakistan Economic Committee","China Punjab Economic Corridor","China Pakistan Energy Commission"], a: 0 },
+  { q: "Pakistan's largest city by population is:", o: ["Islamabad","Lahore","Karachi","Faisalabad"], a: 2 },
+  { q: "The United Nations was founded in:", o: ["1939","1945","1950","1947"], a: 1 },
+  { q: "Which country is NOT a member of SAARC?", o: ["India","China","Nepal","Sri Lanka"], a: 1 },
+];
+
+function generateQuestions(total) {
+  const shuffled = [...MCQ_BANK].sort(() => Math.random() - 0.5);
+  const result = [];
+  while (result.length < total) {
+    result.push(...shuffled);
+  }
+  return result.slice(0, total).map((q, i) => ({ ...q, id: i }));
+}
+
+/* ═══════════════════════════════════════════════════
+   STORAGE HELPERS
+═══════════════════════════════════════════════════ */
+const getUsers  = () => JSON.parse(localStorage.getItem("mcq_users")  || "[]");
+const saveUsers = u => localStorage.setItem("mcq_users", JSON.stringify(u));
+const getResults= () => JSON.parse(localStorage.getItem("mcq_results")|| "[]");
+const saveResults=r => localStorage.setItem("mcq_results", JSON.stringify(r));
+
+/* ═══════════════════════════════════════════════════
+   COLOUR THEME
+═══════════════════════════════════════════════════ */
+const C = {
+  navy:   "#0f1f3d",
+  blue:   "#1a56db",
+  green:  "#057a55",
+  amber:  "#b45309",
+  red:    "#c81e1e",
+  purple: "#7e3af2",
+  white:  "#ffffff",
+  offwhite:"#f0f4ff",
+  muted:  "#64748b",
+  border: "#d1d5db",
+};
+
+/* ═══════════════════════════════════════════════════
+   SHARED UI PRIMITIVES
+═══════════════════════════════════════════════════ */
+const Input = ({ label, type="text", value, onChange, placeholder, required }) => (
+  <div style={{ marginBottom: 16 }}>
+    <label style={{ display:"block", fontSize:".8rem", fontWeight:700,
+      color: C.navy, marginBottom:5, letterSpacing:".04em" }}>
+      {label}{required && <span style={{ color: C.red }}> *</span>}
+    </label>
+    <input
+      type={type} value={value} onChange={onChange}
+      placeholder={placeholder} required={required}
+      style={{ width:"100%", padding:"11px 14px", borderRadius:10,
+        border:`1.5px solid ${C.border}`, fontSize:".9rem",
+        outline:"none", fontFamily:"inherit", boxSizing:"border-box",
+        background:"#f8faff" }}
+    />
+  </div>
+);
+
+const Btn = ({ children, onClick, color=C.blue, outline=false, size="md", disabled=false, full=false }) => {
+  const pad = size === "sm" ? "8px 18px" : size === "lg" ? "15px 36px" : "12px 24px";
+  return (
+    <button onClick={onClick} disabled={disabled}
+      style={{
+        padding: pad,
+        borderRadius: 10,
+        border: outline ? `2px solid ${color}` : "none",
+        background: outline ? "transparent" : color,
+        color: outline ? color : C.white,
+        fontWeight: 700, fontSize: size === "sm" ? ".8rem" : ".95rem",
+        cursor: disabled ? "not-allowed" : "pointer",
+        opacity: disabled ? .6 : 1,
+        width: full ? "100%" : "auto",
+        fontFamily: "inherit", letterSpacing:".03em",
+        transition: "opacity .15s, transform .15s",
+      }}
+    >{children}</button>
+  );
+};
+
+/* ═══════════════════════════════════════════════════
+   SCREENS
+═══════════════════════════════════════════════════ */
+
+/* ── Auth Screen ── */
+function AuthScreen({ onLogin }) {
+  const [mode,  setMode]  = useState("login"); // login | signup
+  const [name,  setName]  = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [pass,  setPass]  = useState("");
+  const [err,   setErr]   = useState("");
+  const [ok,    setOk]    = useState("");
+
+  const signup = () => {
+    setErr(""); setOk("");
+    if (!name || !email || !phone || !pass) return setErr("All fields are required.");
+    if (!/^[\w.-]+@[\w.-]+\.\w{2,}$/.test(email)) return setErr("Enter a valid email address.");
+    if (!/^03\d{9}$/.test(phone)) return setErr("Enter a valid Pakistani mobile number (03XXXXXXXXX).");
+    if (pass.length < 6) return setErr("Password must be at least 6 characters.");
+    const users = getUsers();
+    if (users.find(u => u.email === email)) return setErr("Email already registered. Please log in.");
+    if (users.find(u => u.phone === phone)) return setErr("Mobile number already registered.");
+    const user = { id: Date.now(), name, email, phone, pass };
+    saveUsers([...users, user]);
+    setOk("Account created! You can now log in."); setMode("login");
+    setName(""); setEmail(""); setPhone(""); setPass("");
+  };
+
+  const login = () => {
+    setErr(""); setOk("");
+    if (!email || !pass) return setErr("Email and password are required.");
+    const user = getUsers().find(u => u.email === email && u.pass === pass);
+    if (!user) return setErr("Invalid email or password.");
+    onLogin(user);
+  };
+
+  return (
+    <div style={{ minHeight:"100vh", background:`linear-gradient(145deg,${C.navy} 0%,#1e3a6e 100%)`,
+      display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
+
+      <div style={{ width:"100%", maxWidth:420 }}>
+
+        {/* Logo */}
+        <div style={{ textAlign:"center", marginBottom:32 }}>
+          <div style={{ fontSize:52, marginBottom:8 }}>🏛️</div>
+          <div style={{ color:C.white, fontSize:"1.5rem", fontWeight:900, letterSpacing:".04em" }}>
+            Pakistan MCQ Portal
+          </div>
+          <div style={{ color:"rgba(255,255,255,.5)", fontSize:".8rem", marginTop:4, letterSpacing:".08em" }}>
+            FIA · HIGH COURT SINDH · PPSC · NTS
+          </div>
+        </div>
+
+        {/* Card */}
+        <div style={{ background:C.white, borderRadius:20, padding:"32px 28px",
+          boxShadow:"0 20px 60px rgba(0,0,0,.3)" }}>
+
+          {/* Tabs */}
+          <div style={{ display:"flex", background:C.offwhite, borderRadius:10,
+            padding:4, marginBottom:24 }}>
+            {["login","signup"].map(m => (
+              <button key={m} onClick={() => { setMode(m); setErr(""); setOk(""); }}
+                style={{ flex:1, padding:"9px 0", borderRadius:8, border:"none",
+                  background: mode===m ? C.blue : "transparent",
+                  color: mode===m ? C.white : C.muted,
+                  fontWeight:700, cursor:"pointer", fontSize:".88rem",
+                  fontFamily:"inherit", transition:"all .2s" }}>
+                {m === "login" ? "Log In" : "Sign Up"}
+              </button>
+            ))}
+          </div>
+
+          {err && <div style={{ background:"#fee2e2", color:C.red, borderRadius:8,
+            padding:"10px 14px", fontSize:".82rem", marginBottom:16, fontWeight:600 }}>⚠ {err}</div>}
+          {ok  && <div style={{ background:"#d1fae5", color:C.green, borderRadius:8,
+            padding:"10px 14px", fontSize:".82rem", marginBottom:16, fontWeight:600 }}>✓ {ok}</div>}
+
+          {mode === "signup" && (
+            <Input label="Full Name" value={name} onChange={e=>setName(e.target.value)}
+              placeholder="Muhammad Ali" required />
+          )}
+          <Input label="Email Address" type="email" value={email}
+            onChange={e=>setEmail(e.target.value)} placeholder="you@email.com" required />
+          {mode === "signup" && (
+            <Input label="Mobile Number" type="tel" value={phone}
+              onChange={e=>setPhone(e.target.value)} placeholder="03001234567" required />
+          )}
+          <Input label="Password" type="password" value={pass}
+            onChange={e=>setPass(e.target.value)} placeholder="Min 6 characters" required />
+
+          <Btn full color={C.blue} onClick={mode==="login" ? login : signup}>
+            {mode === "login" ? "Log In →" : "Create Account →"}
+          </Btn>
+
+          <p style={{ textAlign:"center", fontSize:".78rem", color:C.muted, marginTop:16 }}>
+            {mode==="login"
+              ? <>No account? <span style={{color:C.blue,cursor:"pointer",fontWeight:700}}
+                  onClick={()=>{setMode("signup");setErr("");setOk("")}}>Sign Up</span></>
+              : <>Have an account? <span style={{color:C.blue,cursor:"pointer",fontWeight:700}}
+                  onClick={()=>{setMode("login");setErr("");setOk("")}}>Log In</span></>}
+          </p>
+        </div>
+
+        <p style={{ textAlign:"center", color:"rgba(255,255,255,.35)",
+          fontSize:".7rem", marginTop:20, lineHeight:2 }}>
+          Developed by <strong style={{color:"rgba(255,255,255,.6)"}}>Mushahid Ali Brohi</strong>
+          &nbsp;· Larkana · 0332-7693611
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* ── Dashboard ── */
+function Dashboard({ user, onStart, onLogout }) {
+  const results = getResults().filter(r => r.userId === user.id);
+
+  return (
+    <div style={{ minHeight:"100vh", background:C.offwhite, fontFamily:"inherit" }}>
+
+      {/* Navbar */}
+      <nav style={{ background:C.navy, padding:"14px 20px",
+        display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+        <div style={{ color:C.white, fontWeight:900, fontSize:"1.05rem", letterSpacing:".04em" }}>
+          🏛️ Pakistan MCQ Portal
+        </div>
+        <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+          <span style={{ color:"rgba(255,255,255,.6)", fontSize:".8rem" }}>
+            👤 {user.name.split(" ")[0]}
+          </span>
+          <Btn size="sm" outline color="rgba(255,255,255,.5)" onClick={onLogout}>Logout</Btn>
+        </div>
+      </nav>
+
+      <div style={{ maxWidth:880, margin:"0 auto", padding:"28px 16px" }}>
+
+        {/* Welcome */}
+        <div style={{ background:`linear-gradient(120deg,${C.navy},#1e4d8c)`,
+          borderRadius:18, padding:"24px 28px", marginBottom:28,
+          display:"flex", alignItems:"center", gap:16, flexWrap:"wrap" }}>
+          <div style={{ fontSize:44 }}>🎯</div>
+          <div>
+            <div style={{ color:C.white, fontSize:"1.25rem", fontWeight:800 }}>
+              Welcome back, {user.name.split(" ")[0]}!
+            </div>
+            <div style={{ color:"rgba(255,255,255,.55)", fontSize:".82rem", marginTop:4 }}>
+              {results.length} test{results.length!==1?"s":""} completed · Practice daily to improve your rank
+            </div>
+          </div>
+          {results.length > 0 && (
+            <div style={{ marginLeft:"auto", background:"rgba(255,255,255,.1)",
+              borderRadius:12, padding:"12px 20px", textAlign:"center" }}>
+              <div style={{ color:C.white, fontSize:"1.5rem", fontWeight:900 }}>
+                {Math.round(results.reduce((s,r)=>s+(r.score/r.total*100),0)/results.length)}%
+              </div>
+              <div style={{ color:"rgba(255,255,255,.5)", fontSize:".7rem" }}>Avg Score</div>
+            </div>
+          )}
+        </div>
+
+        {/* Test Cards */}
+        <h2 style={{ fontSize:"1rem", fontWeight:800, color:C.navy,
+          letterSpacing:".06em", textTransform:"uppercase", marginBottom:16 }}>
+          Choose Your Test
+        </h2>
+
+        <div style={{ display:"grid",
+          gridTemplateColumns:"repeat(auto-fill,minmax(260px,1fr))", gap:16, marginBottom:32 }}>
+          {TEST_TYPES.map(t => {
+            const done = results.filter(r=>r.testId===t.id);
+            const best = done.length ? Math.max(...done.map(r=>Math.round(r.score/r.total*100))) : null;
+            return (
+              <div key={t.id}
+                style={{ background:C.white, borderRadius:16, padding:"22px 20px",
+                  boxShadow:"0 2px 16px rgba(0,0,0,.07)",
+                  borderTop:`4px solid ${t.color}`, cursor:"pointer",
+                  transition:"transform .15s, box-shadow .15s" }}
+                onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-3px)";e.currentTarget.style.boxShadow="0 8px 28px rgba(0,0,0,.12)"}}
+                onMouseLeave={e=>{e.currentTarget.style.transform="translateY(0)";e.currentTarget.style.boxShadow="0 2px 16px rgba(0,0,0,.07)"}}>
+
+                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
+                  <span style={{ fontSize:32 }}>{t.icon}</span>
+                  <span style={{ background:t.color+"18", color:t.color,
+                    borderRadius:99, padding:"3px 10px", fontSize:".68rem", fontWeight:800,
+                    letterSpacing:".06em" }}>{t.org}</span>
+                </div>
+
+                <div style={{ fontWeight:800, fontSize:".98rem", color:C.navy, margin:"10px 0 4px" }}>
+                  {t.title}
+                </div>
+                <div style={{ fontSize:".75rem", color:C.muted, marginBottom:14, lineHeight:1.4 }}>
+                  {t.desc}
+                </div>
+
+                <div style={{ display:"flex", gap:8, marginBottom:16, flexWrap:"wrap" }}>
+                  {[`📋 ${t.total} MCQs`, `⏱ ${t.minutes} min`, `✅ Pass: ${t.passing}%`].map(tag=>(
+                    <span key={tag} style={{ background:C.offwhite, borderRadius:6,
+                      padding:"3px 9px", fontSize:".7rem", color:C.muted, fontWeight:600 }}>
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+
+                {best !== null && (
+                  <div style={{ fontSize:".75rem", color:C.green, fontWeight:700, marginBottom:10 }}>
+                    🏆 Best Score: {best}%
+                  </div>
+                )}
+
+                <Btn full color={t.color} onClick={()=>onStart(t)}>
+                  Start Test →
+                </Btn>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Recent Results */}
+        {results.length > 0 && (
+          <>
+            <h2 style={{ fontSize:"1rem", fontWeight:800, color:C.navy,
+              letterSpacing:".06em", textTransform:"uppercase", marginBottom:16 }}>
+              Recent Results
+            </h2>
+            <div style={{ background:C.white, borderRadius:16,
+              boxShadow:"0 2px 16px rgba(0,0,0,.07)", overflow:"hidden" }}>
+              {results.slice(-5).reverse().map((r,i) => {
+                const pct = Math.round(r.score/r.total*100);
+                const t   = TEST_TYPES.find(t=>t.id===r.testId);
+                const passed = pct >= (t?.passing||60);
+                return (
+                  <div key={i} style={{ display:"flex", alignItems:"center", gap:14,
+                    padding:"14px 20px", borderBottom: i<Math.min(results.length-1,4)?"1px solid #f0f0f0":"none" }}>
+                    <div style={{ width:44, height:44, borderRadius:10,
+                      background: passed?"#d1fae5":"#fee2e2",
+                      display:"flex", alignItems:"center", justifyContent:"center",
+                      fontSize:20, flexShrink:0 }}>
+                      {passed?"✅":"❌"}
+                    </div>
+                    <div style={{ flex:1 }}>
+                      <div style={{ fontWeight:700, fontSize:".88rem", color:C.navy }}>{r.testTitle}</div>
+                      <div style={{ fontSize:".73rem", color:C.muted }}>{r.date}</div>
+                    </div>
+                    <div style={{ textAlign:"right" }}>
+                      <div style={{ fontWeight:900, fontSize:"1.1rem",
+                        color: passed?C.green:C.red }}>{pct}%</div>
+                      <div style={{ fontSize:".7rem", color:C.muted }}>
+                        {r.score}/{r.total}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ── Test Screen ── */
+function TestScreen({ user, test, onFinish, onBack }) {
+  const [questions]  = useState(() => generateQuestions(test.total));
+  const [current,    setCurrent]  = useState(0);
+  const [answers,    setAnswers]  = useState({});
+  const [timeLeft,   setTimeLeft] = useState(test.minutes * 60);
+  const [submitted,  setSubmitted]= useState(false);
+  const [flagged,    setFlagged]  = useState(new Set());
+  const timerRef = useRef();
+
+  /* countdown */
+  useEffect(() => {
+    if (submitted) return;
+    timerRef.current = setInterval(() => {
+      setTimeLeft(t => {
+        if (t <= 1) { clearInterval(timerRef.current); submitTest(); return 0; }
+        return t - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timerRef.current);
+  }, [submitted]);
+
+  const submitTest = useCallback(() => {
+    clearInterval(timerRef.current);
+    let score = 0;
+    questions.forEach((q,i) => { if (answers[i] === q.a) score++; });
+    const result = {
+      userId: user.id, testId: test.id, testTitle: test.title,
+      score, total: questions.length,
+      date: new Date().toLocaleDateString("en-PK"),
+    };
+    saveResults([...getResults(), result]);
+    setSubmitted(true);
+    onFinish(result, questions, answers);
+  }, [answers, questions]);
+
+  const mm = String(Math.floor(timeLeft/60)).padStart(2,"0");
+  const ss = String(timeLeft%60).padStart(2,"0");
+  const danger = timeLeft < 300;
+  const q = questions[current];
+  const progress = Math.round((Object.keys(answers).length / questions.length) * 100);
+
+  const toggleFlag = () => {
+    setFlagged(f => { const nf=new Set(f); nf.has(current)?nf.delete(current):nf.add(current); return nf; });
+  };
+
+  return (
+    <div style={{ minHeight:"100vh", background:C.offwhite, fontFamily:"inherit" }}>
+
+      {/* Top bar */}
+      <div style={{ background:C.navy, padding:"12px 20px",
+        display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+        <div style={{ color:C.white, fontWeight:800, fontSize:".95rem", flex:1 }}>
+          {test.icon} {test.title}
+        </div>
+        <div style={{ background: danger?"#c81e1e":"#057a55",
+          color:C.white, fontWeight:900, fontSize:"1.1rem",
+          borderRadius:10, padding:"6px 16px", letterSpacing:".05em",
+          animation: danger && timeLeft%2===0 ? "none":"none" }}>
+          ⏱ {mm}:{ss}
+        </div>
+        <div style={{ color:"rgba(255,255,255,.5)", fontSize:".78rem" }}>
+          {Object.keys(answers).length}/{questions.length} answered
+        </div>
+      </div>
+
+      {/* Progress bar */}
+      <div style={{ height:4, background:"rgba(0,0,0,.08)" }}>
+        <div style={{ height:"100%", width:`${progress}%`,
+          background:C.blue, transition:"width .3s" }}/>
+      </div>
+
+      <div style={{ maxWidth:760, margin:"0 auto", padding:"24px 16px",
+        display:"flex", flexDirection:"column", gap:20 }}>
+
+        {/* Question */}
+        <div style={{ background:C.white, borderRadius:16, padding:"24px 22px",
+          boxShadow:"0 2px 16px rgba(0,0,0,.07)" }}>
+
+          <div style={{ display:"flex", justifyContent:"space-between",
+            alignItems:"center", marginBottom:16 }}>
+            <span style={{ background:C.blue+"18", color:C.blue,
+              borderRadius:99, padding:"4px 14px", fontSize:".75rem", fontWeight:800 }}>
+              Q {current+1} / {questions.length}
+            </span>
+            <button onClick={toggleFlag}
+              style={{ background:"transparent", border:"none", cursor:"pointer",
+                fontSize:18, opacity: flagged.has(current)?1:.3 }}>
+              🚩
+            </button>
+          </div>
+
+          <p style={{ fontSize:"1rem", fontWeight:700, color:C.navy,
+            lineHeight:1.6, marginBottom:20 }}>{q.q}</p>
+
+          <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+            {q.o.map((opt,oi) => {
+              const selected = answers[current] === oi;
+              return (
+                <button key={oi} onClick={()=>setAnswers(a=>({...a,[current]:oi}))}
+                  style={{ textAlign:"left", padding:"13px 16px", borderRadius:10,
+                    border: selected ? `2px solid ${C.blue}` : `1.5px solid ${C.border}`,
+                    background: selected ? C.blue+"12" : C.white,
+                    cursor:"pointer", fontSize:".9rem", fontWeight: selected?700:500,
+                    color: selected ? C.blue : C.navy, fontFamily:"inherit",
+                    transition:"all .15s", display:"flex", alignItems:"center", gap:12 }}>
+                  <span style={{ width:26, height:26, borderRadius:"50%",
+                    background: selected?C.blue:C.offwhite,
+                    color: selected?C.white:C.muted,
+                    display:"flex", alignItems:"center", justifyContent:"center",
+                    fontSize:".75rem", fontWeight:800, flexShrink:0 }}>
+                    {["A","B","C","D"][oi]}
+                  </span>
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Navigation */}
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12 }}>
+          <Btn outline color={C.navy} onClick={()=>setCurrent(c=>Math.max(0,c-1))}
+            disabled={current===0}>← Prev</Btn>
+
+          <div style={{ display:"flex", gap:8, flexWrap:"wrap", justifyContent:"center", flex:1 }}>
+            {questions.map((_,i) => {
+              const ans = answers[i] !== undefined;
+              const flg = flagged.has(i);
+              const cur = i===current;
+              return (
+                <button key={i} onClick={()=>setCurrent(i)}
+                  style={{ width:32, height:32, borderRadius:6, border:"none",
+                    cursor:"pointer", fontSize:".72rem", fontWeight:800,
+                    background: cur?C.blue : flg?"#fef3c7" : ans?"#d1fae5":C.offwhite,
+                    color: cur?C.white : flg?C.amber : ans?C.green:C.muted }}>
+                  {i+1}
+                </button>
+              );
+            })}
+          </div>
+
+          {current < questions.length-1
+            ? <Btn color={C.blue} onClick={()=>setCurrent(c=>c+1)}>Next →</Btn>
+            : <Btn color={C.green} onClick={submitTest}>Submit ✓</Btn>
+          }
+        </div>
+
+        {/* Submit early */}
+        {current < questions.length-1 && (
+          <div style={{ textAlign:"center" }}>
+            <Btn size="sm" color={C.green} onClick={submitTest}>
+              Submit Test Early
+            </Btn>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ── Result Screen ── */
+function ResultScreen({ user, result, test, questions, answers, onDashboard, onRetry }) {
+  const pct    = Math.round(result.score / result.total * 100);
+  const passed = pct >= test.passing;
+
+  return (
+    <div style={{ minHeight:"100vh", background:C.offwhite, fontFamily:"inherit" }}>
+      <div style={{ maxWidth:720, margin:"0 auto", padding:"32px 16px" }}>
+
+        {/* Score card */}
+        <div style={{ background:`linear-gradient(135deg,${passed?C.green:C.red},${passed?"#065f46":"#991b1b"})`,
+          borderRadius:20, padding:"36px 28px", textAlign:"center", marginBottom:28 }}>
+          <div style={{ fontSize:64, marginBottom:8 }}>{passed?"🏆":"📚"}</div>
+          <div style={{ color:C.white, fontSize:"2.5rem", fontWeight:900 }}>{pct}%</div>
+          <div style={{ color:"rgba(255,255,255,.8)", fontSize:"1rem", marginBottom:4 }}>
+            {result.score} correct out of {result.total}
+          </div>
+          <div style={{ display:"inline-block", background:"rgba(255,255,255,.2)",
+            borderRadius:99, padding:"6px 20px", color:C.white, fontWeight:800,
+            fontSize:".9rem", marginTop:8 }}>
+            {passed ? "✅ PASSED" : "❌ NOT PASSED"} — Pass mark: {test.passing}%
+          </div>
+        </div>
+
+        {/* Stats */}
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:12, marginBottom:28 }}>
+          {[
+            ["✅","Correct", result.score, C.green],
+            ["❌","Wrong", result.total-result.score, C.red],
+            ["⏭️","Skipped", result.total-Object.keys(answers).length, C.amber],
+          ].map(([ic,lb,val,cl])=>(
+            <div key={lb} style={{ background:C.white, borderRadius:14, padding:"18px 12px",
+              textAlign:"center", boxShadow:"0 2px 12px rgba(0,0,0,.07)" }}>
+              <div style={{ fontSize:24 }}>{ic}</div>
+              <div style={{ fontSize:"1.5rem", fontWeight:900, color:cl }}>{val}</div>
+              <div style={{ fontSize:".72rem", color:C.muted, fontWeight:600 }}>{lb}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Buttons */}
+        <div style={{ display:"flex", gap:12, justifyContent:"center",
+          flexWrap:"wrap", marginBottom:32 }}>
+          <Btn color={C.blue} onClick={onDashboard}>← Dashboard</Btn>
+          <Btn color={C.green} onClick={onRetry}>Retry Test ↻</Btn>
+        </div>
+
+        {/* Answer review */}
+        <h2 style={{ fontSize:".95rem", fontWeight:800, color:C.navy,
+          letterSpacing:".06em", textTransform:"uppercase", marginBottom:16 }}>
+          Answer Review
+        </h2>
+
+        <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
+          {questions.map((q,i) => {
+            const selected = answers[i];
+            const correct  = q.a;
+            const isRight  = selected === correct;
+            const skipped  = selected === undefined;
+            return (
+              <div key={i} style={{ background:C.white, borderRadius:14,
+                padding:"16px 18px", boxShadow:"0 2px 12px rgba(0,0,0,.05)",
+                borderLeft:`4px solid ${skipped?C.muted:isRight?C.green:C.red}` }}>
+                <div style={{ fontWeight:700, fontSize:".88rem", color:C.navy, marginBottom:10 }}>
+                  <span style={{ color:C.muted, marginRight:8 }}>Q{i+1}.</span>{q.q}
+                </div>
+                <div style={{ display:"flex", flexDirection:"column", gap:5 }}>
+                  {q.o.map((opt,oi)=>{
+                    const isCorrectOpt  = oi===correct;
+                    const isSelectedOpt = oi===selected;
+                    return (
+                      <div key={oi} style={{ padding:"7px 12px", borderRadius:8,
+                        fontSize:".82rem", fontWeight: isCorrectOpt?700:500,
+                        background: isCorrectOpt?"#d1fae5":isSelectedOpt&&!isRight?"#fee2e2":"transparent",
+                        color: isCorrectOpt?C.green:isSelectedOpt&&!isRight?C.red:C.muted,
+                        display:"flex", alignItems:"center", gap:8 }}>
+                        <span>{isCorrectOpt?"✅":isSelectedOpt&&!isRight?"❌":"○"}</span>
+                        {opt}
+                        {isCorrectOpt && <span style={{marginLeft:"auto",fontSize:".7rem"}}>Correct Answer</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+                {skipped && <div style={{ fontSize:".75rem", color:C.muted, marginTop:6 }}>⏭ Skipped</div>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════
+   ROOT APP
+═══════════════════════════════════════════════════ */
+export default function App() {
+  const [user,      setUser]    = useState(null);
+  const [screen,    setScreen]  = useState("auth");   // auth | dashboard | test | result
+  const [activeTest,setActive]  = useState(null);
+  const [lastResult,setResult]  = useState(null);
+  const [lastQs,    setLastQs]  = useState([]);
+  const [lastAns,   setLastAns] = useState({});
+
+  const handleLogin = u => { setUser(u); setScreen("dashboard"); };
+  const handleLogout= () => { setUser(null); setScreen("auth"); };
+
+  const startTest = t => { setActive(t); setScreen("test"); };
+
+  const handleFinish = (result, questions, answers) => {
+    setResult(result); setLastQs(questions); setLastAns(answers);
+    setScreen("result");
+  };
+
+  if (screen === "auth")
+    return <AuthScreen onLogin={handleLogin} />;
+
+  if (screen === "dashboard")
+    return <Dashboard user={user} onStart={startTest} onLogout={handleLogout} />;
+
+  if (screen === "test")
+    return <TestScreen user={user} test={activeTest}
+              onFinish={handleFinish} onBack={()=>setScreen("dashboard")} />;
+
+  if (screen === "result")
+    return <ResultScreen user={user} result={lastResult} test={activeTest}
+              questions={lastQs} answers={lastAns}
+              onDashboard={()=>setScreen("dashboard")}
+              onRetry={()=>startTest(activeTest)} />;
+
+  return null;
+}
